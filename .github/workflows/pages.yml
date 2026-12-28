@@ -18,12 +18,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publish:
-    name: Publish playable build
+  build:
+    name: Validate and upload playable build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -34,12 +33,31 @@ jobs:
       - name: Validate static site
         run: |
           python3 tests/static_pages_test.py
+          python3 tests/pages_artifact_test.py
           python3 scripts/validate-pages.py
 
       - name: Upload Pages artifact
+        id: upload
         uses: actions/upload-pages-artifact@v5
         with:
           path: src
+
+  deploy:
+    name: Deploy playable build
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Wait for Pages artifact metadata
+        timeout-minutes: 3
+        env:
+          EXPECTED_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        run: python3 scripts/wait-pages-artifact.py
 
       - name: Deploy to GitHub Pages
         id: deployment
