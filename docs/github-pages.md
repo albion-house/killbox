@@ -17,6 +17,7 @@ literals in the inline game script). Run the same checks locally:
 
 ```sh
 python3 tests/static_pages_test.py
+python3 tests/pages_artifact_test.py
 python3 scripts/validate-pages.py
 ```
 
@@ -25,3 +26,13 @@ remote resources and gameplay are outside its scope. A successful check alone do
 not confirm that GitHub accepted the Pages deployment.
 
 After repository transfers or Pages setting changes, run the `Publish GitHub Pages` workflow manually from the Actions tab if a new push is not otherwise needed.
+
+The build and deploy are separate jobs. Deployment waits for the exact, nonexpired
+artifact ID from the build job to be visible in the public workflow-run metadata,
+with bounded retries. This avoids deploying the wrong upload and reduces the risk
+of an artifact-visibility race; the Pages service can still fail independently.
+
+If the build succeeded but the deploy failed, confirm the artifact is still
+available (the upload action retains it for one day), then rerun only the failed
+deploy job. Do not rerun the upload in the same run: that can duplicate the
+artifact name. If the artifact has expired, dispatch a fresh workflow from main.
